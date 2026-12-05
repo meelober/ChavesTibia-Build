@@ -1,0 +1,120 @@
+name: Compilar ChavesTibia Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 350
+    steps:
+      - name: Baixar codigo original
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch v2026.09.01 https://github.com/1LineAtaTime/canary-bots-with-cast.git source
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar o codigo' }
+      - name: Aplicar correcao de XP
+        working-directory: source
+        shell: pwsh
+        run: |
+          # Patch original da fase 1, codificado para preservar espacos do diff.
+          $patch64 = @'
+          LS0tIGEvc3JjL2NyZWF0dXJlcy9wbGF5ZXJzL3BsYXllci5jcHAKKysrIGIvc3JjL2NyZWF0dXJlcy9wbGF5ZXJzL3BsYXllci5j
+          cHAKQEAgLTM0NTIsMTAgKzM0NTIsOCBAQAogCQlleHAgKj0gYW5pbXVzTWFzdGVyeU11bHRpcGxpZXI7CiAJfQogCi0JLy8gQm90
+          IHBsYXllcnMgc2hvdyB0aGUgZXhwZXJpZW5jZSBhbmltYXRpb24gYnV0IG5ldmVyIGFjdHVhbGx5IGdhaW4gWFAgb3IgbGV2ZWwg
+          dXAKLQlpZiAoIWlzQm90UGxheWVyKCkpIHsKLQkJZXhwZXJpZW5jZSArPSBleHA7Ci0JfQorCS8vIEJvdHMgcmVjZWl2ZSB0aGUg
+          c2FtZSBlYXJuZWQgZXhwZXJpZW5jZSBhcyBvdGhlciBwbGF5ZXJzIGluIGxpdmUgY29tYmF0LgorCWV4cGVyaWVuY2UgKz0gZXhw
+          OwogCiAJaWYgKHNlbmRUZXh0KSB7CiAJCXN0ZDo6c3RyaW5nIGV4cFN0cmluZyA9IGZtdDo6Zm9ybWF0KCJ7fSBleHBlcmllbmNl
+          IHBvaW50e30uIiwgZXhwLCAoZXhwICE9IDEgPyAicyIgOiAiIikpOwpAQCAtMzQ4Nyw1NiArMzQ4NSw1NCBAQAogCQl9CiAJfQog
+          Ci0JLy8gQm90IHBsYXllcnMgbmV2ZXIgbGV2ZWwgdXAg4oCUIHNraXAgdGhlIGVudGlyZSBsZXZlbC11cCBibG9jaworCS8vIFVz
+          ZSBub3JtYWwgbGV2ZWwgYWR2YW5jZW1lbnQgZm9yIGVhcm5lZCBleHBlcmllbmNlLCBpbmNsdWRpbmcgYm90cy4KIAljb25zdCB1
+          aW50MzJfdCBwcmV2TGV2ZWwgPSBsZXZlbDsKLQlpZiAoIWlzQm90UGxheWVyKCkpIHsKLQkJd2hpbGUgKGV4cGVyaWVuY2UgPj0g
+          bmV4dExldmVsRXhwKSB7Ci0JCQkrK2xldmVsOwotCQkJLy8gUGxheWVyIHN0YXRzIGdhaW4gZm9yIHZvY2F0aW9ucyBsZXZlbCA8
+          PSA4Ci0JCQlpZiAodm9jYXRpb24tPmdldElkKCkgIT0gVk9DQVRJT05fTk9ORSAmJiBsZXZlbCA8PSA4KSB7Ci0JCQkJY29uc3Qg
+          YXV0byAmbm9uZVZvY2F0aW9uID0gZ192b2NhdGlvbnMoKS5nZXRWb2NhdGlvbihWT0NBVElPTl9OT05FKTsKLQkJCQloZWFsdGhN
+          YXggKz0gbm9uZVZvY2F0aW9uLT5nZXRIUEdhaW4oKTsKLQkJCQloZWFsdGggKz0gbm9uZVZvY2F0aW9uLT5nZXRIUEdhaW4oKTsK
+          LQkJCQltYW5hTWF4ICs9IG5vbmVWb2NhdGlvbi0+Z2V0TWFuYUdhaW4oKTsKLQkJCQltYW5hICs9IG5vbmVWb2NhdGlvbi0+Z2V0
+          TWFuYUdhaW4oKTsKLQkJCQljYXBhY2l0eSArPSBub25lVm9jYXRpb24tPmdldENhcEdhaW4oKTsKLQkJCX0gZWxzZSB7Ci0JCQkJ
+          aGVhbHRoTWF4ICs9IHZvY2F0aW9uLT5nZXRIUEdhaW4oKTsKLQkJCQloZWFsdGggKz0gdm9jYXRpb24tPmdldEhQR2FpbigpOwot
+          CQkJCW1hbmFNYXggKz0gdm9jYXRpb24tPmdldE1hbmFHYWluKCk7Ci0JCQkJbWFuYSArPSB2b2NhdGlvbi0+Z2V0TWFuYUdhaW4o
+          KTsKLQkJCQljYXBhY2l0eSArPSB2b2NhdGlvbi0+Z2V0Q2FwR2FpbigpOwotCQkJfQotCi0JCQljdXJyTGV2ZWxFeHAgPSBuZXh0
+          TGV2ZWxFeHA7Ci0JCQluZXh0TGV2ZWxFeHAgPSBnZXRFeHBGb3JMZXZlbChsZXZlbCArIDEpOwotCQkJaWYgKGN1cnJMZXZlbEV4
+          cCA+PSBuZXh0TGV2ZWxFeHApIHsKLQkJCQkvLyBwbGF5ZXIgaGFzIHJlYWNoZWQgbWF4IGxldmVsCi0JCQkJYnJlYWs7Ci0JCQl9
+          Ci0JCX0KLQotCQlpZiAocHJldkxldmVsICE9IGxldmVsKSB7Ci0JCQloZWFsdGggPSBoZWFsdGhNYXg7Ci0JCQltYW5hID0gbWFu
+          YU1heDsKLQotCQkJdXBkYXRlQmFzZVNwZWVkKCk7Ci0JCQlzZXRCYXNlU3BlZWQoZ2V0QmFzZVNwZWVkKCkpOwotCQkJZ19nYW1l
+          KCkuY2hhbmdlU3BlZWQoc3RhdGljX3NlbGZfY2FzdDxQbGF5ZXI+KCksIDApOwotCQkJZ19nYW1lKCkuYWRkQ3JlYXR1cmVIZWFs
+          dGgoc3RhdGljX3NlbGZfY2FzdDxQbGF5ZXI+KCkpOwotCQkJZ19nYW1lKCkuYWRkUGxheWVyTWFuYShzdGF0aWNfc2VsZl9jYXN0
+          PFBsYXllcj4oKSk7Ci0KLQkJCWlmIChtX3BhcnR5KSB7Ci0JCQkJbV9wYXJ0eS0+dXBkYXRlU2hhcmVkRXhwZXJpZW5jZSgpOwot
+          CQkJfQotCi0JCQlnX2NyZWF0dXJlRXZlbnRzKCkucGxheWVyQWR2YW5jZShzdGF0aWNfc2VsZl9jYXN0PFBsYXllcj4oKSwgU0tJ
+          TExfTEVWRUwsIHByZXZMZXZlbCwgbGV2ZWwpOwotCi0JCQlzdGQ6Om9zdHJpbmdzdHJlYW0gc3M7Ci0JCQlzcyA8PCAiWW91IGFk
+          dmFuY2VkIGZyb20gTGV2ZWwgIiA8PCBwcmV2TGV2ZWwgPDwgIiB0byBMZXZlbCAiIDw8IGxldmVsIDw8ICcuJzsKLQkJCXNlbmRU
+          ZXh0TWVzc2FnZShNRVNTQUdFX0VWRU5UX0FEVkFOQ0UsIHNzLnN0cigpKTsKLQkJCXNlbmRUYWtlU2NyZWVuc2hvdChTQ1JFRU5T
+          SE9UX1RZUEVfTEVWRUxVUCk7Ci0JCX0KKwl3aGlsZSAoZXhwZXJpZW5jZSA+PSBuZXh0TGV2ZWxFeHApIHsKKwkJKytsZXZlbDsK
+          KwkJLy8gUGxheWVyIHN0YXRzIGdhaW4gZm9yIHZvY2F0aW9ucyBsZXZlbCA8PSA4CisJCWlmICh2b2NhdGlvbi0+Z2V0SWQoKSAh
+          PSBWT0NBVElPTl9OT05FICYmIGxldmVsIDw9IDgpIHsKKwkJCWNvbnN0IGF1dG8gJm5vbmVWb2NhdGlvbiA9IGdfdm9jYXRpb25z
+          KCkuZ2V0Vm9jYXRpb24oVk9DQVRJT05fTk9ORSk7CisJCQloZWFsdGhNYXggKz0gbm9uZVZvY2F0aW9uLT5nZXRIUEdhaW4oKTsK
+          KwkJCWhlYWx0aCArPSBub25lVm9jYXRpb24tPmdldEhQR2FpbigpOworCQkJbWFuYU1heCArPSBub25lVm9jYXRpb24tPmdldE1h
+          bmFHYWluKCk7CisJCQltYW5hICs9IG5vbmVWb2NhdGlvbi0+Z2V0TWFuYUdhaW4oKTsKKwkJCWNhcGFjaXR5ICs9IG5vbmVWb2Nh
+          dGlvbi0+Z2V0Q2FwR2FpbigpOworCQl9IGVsc2UgeworCQkJaGVhbHRoTWF4ICs9IHZvY2F0aW9uLT5nZXRIUEdhaW4oKTsKKwkJ
+          CWhlYWx0aCArPSB2b2NhdGlvbi0+Z2V0SFBHYWluKCk7CisJCQltYW5hTWF4ICs9IHZvY2F0aW9uLT5nZXRNYW5hR2FpbigpOwor
+          CQkJbWFuYSArPSB2b2NhdGlvbi0+Z2V0TWFuYUdhaW4oKTsKKwkJCWNhcGFjaXR5ICs9IHZvY2F0aW9uLT5nZXRDYXBHYWluKCk7
+          CisJCX0KKworCQljdXJyTGV2ZWxFeHAgPSBuZXh0TGV2ZWxFeHA7CisJCW5leHRMZXZlbEV4cCA9IGdldEV4cEZvckxldmVsKGxl
+          dmVsICsgMSk7CisJCWlmIChjdXJyTGV2ZWxFeHAgPj0gbmV4dExldmVsRXhwKSB7CisJCQkvLyBwbGF5ZXIgaGFzIHJlYWNoZWQg
+          bWF4IGxldmVsCisJCQlicmVhazsKKwkJfQorCX0KKworCWlmIChwcmV2TGV2ZWwgIT0gbGV2ZWwpIHsKKwkJaGVhbHRoID0gaGVh
+          bHRoTWF4OworCQltYW5hID0gbWFuYU1heDsKKworCQl1cGRhdGVCYXNlU3BlZWQoKTsKKwkJc2V0QmFzZVNwZWVkKGdldEJhc2VT
+          cGVlZCgpKTsKKwkJZ19nYW1lKCkuY2hhbmdlU3BlZWQoc3RhdGljX3NlbGZfY2FzdDxQbGF5ZXI+KCksIDApOworCQlnX2dhbWUo
+          KS5hZGRDcmVhdHVyZUhlYWx0aChzdGF0aWNfc2VsZl9jYXN0PFBsYXllcj4oKSk7CisJCWdfZ2FtZSgpLmFkZFBsYXllck1hbmEo
+          c3RhdGljX3NlbGZfY2FzdDxQbGF5ZXI+KCkpOworCisJCWlmIChtX3BhcnR5KSB7CisJCQltX3BhcnR5LT51cGRhdGVTaGFyZWRF
+          eHBlcmllbmNlKCk7CisJCX0KKworCQlnX2NyZWF0dXJlRXZlbnRzKCkucGxheWVyQWR2YW5jZShzdGF0aWNfc2VsZl9jYXN0PFBs
+          YXllcj4oKSwgU0tJTExfTEVWRUwsIHByZXZMZXZlbCwgbGV2ZWwpOworCisJCXN0ZDo6b3N0cmluZ3N0cmVhbSBzczsKKwkJc3Mg
+          PDwgIllvdSBhZHZhbmNlZCBmcm9tIExldmVsICIgPDwgcHJldkxldmVsIDw8ICIgdG8gTGV2ZWwgIiA8PCBsZXZlbCA8PCAnLic7
+          CisJCXNlbmRUZXh0TWVzc2FnZShNRVNTQUdFX0VWRU5UX0FEVkFOQ0UsIHNzLnN0cigpKTsKKwkJc2VuZFRha2VTY3JlZW5zaG90
+          KFNDUkVFTlNIT1RfVFlQRV9MRVZFTFVQKTsKIAl9CiAKIAlpZiAobmV4dExldmVsRXhwID4gY3VyckxldmVsRXhwKSB7Cg==
+          '@
+          [IO.File]::WriteAllBytes((Join-Path (Get-Location) 'xp.patch'), [Convert]::FromBase64String($patch64))
+          git apply --check xp.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch nao corresponde ao codigo original' }
+          git apply xp.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao aplicar patch' }
+      - name: Preparar MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Preparar vcpkg
+        shell: pwsh
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root -or -not (Test-Path "$root/scripts/buildsystems/vcpkg.cmake")) {
+            $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
+            git clone --filter=blob:none https://github.com/microsoft/vcpkg.git $root
+            if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar vcpkg' }
+          }
+          git -C $root fetch origin 66c0373dc7fca549e5803087b9487edfe3aca0a1
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao obter baseline do vcpkg' }
+          & "$root/bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no bootstrap' }
+          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VCPKG_MAX_CONCURRENCY=2" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Configurar e compilar
+        working-directory: source
+        shell: pwsh
+        run: |
+          cmake --preset windows-release -DTOGGLE_BIN_FOLDER=ON -DCMAKE_BUILD_TYPE=Release -DOPTIONS_ENABLE_SCCACHE=OFF -DOPTIONS_ENABLE_IPO=OFF '-DVCPKG_INSTALL_OPTIONS=--clean-after-build'
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no CMake' }
+          cmake --build --preset windows-release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw 'Falha na compilacao' }
+      - name: Localizar executavel
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem source/build/windows-release -Recurse -Filter canary.exe | Select-Object -First 1
+          if (-not $exe) { throw 'canary.exe nao encontrado' }
+          New-Item -ItemType Directory -Force -Path output | Out-Null
+          Copy-Item $exe.FullName output/canary.exe
+          Get-FileHash output/canary.exe -Algorithm SHA256 | Format-List | Out-File output/SHA256.txt
+      - name: Disponibilizar download
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChavesTibia-canary-windows
+          path: output/
+          if-no-files-found: error
+          retention-days: 3

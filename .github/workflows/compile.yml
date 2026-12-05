@@ -1,4 +1,4 @@
-name: Compilar ChavesTibia Windows
+name: Compilar ChavesTibia Windows V2
 on:
   workflow_dispatch:
 permissions:
@@ -76,45 +76,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Patch nao corresponde ao codigo original' }
           git apply xp.patch
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao aplicar patch' }
-      - name: Preparar MSVC x64
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Preparar vcpkg
-        shell: pwsh
-        run: |
-          $root = $env:VCPKG_INSTALLATION_ROOT
-          if (-not $root -or -not (Test-Path "$root/scripts/buildsystems/vcpkg.cmake")) {
-            $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
-            git clone --filter=blob:none https://github.com/microsoft/vcpkg.git $root
-            if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar vcpkg' }
-          }
-          git -C $root fetch origin 66c0373dc7fca549e5803087b9487edfe3aca0a1
-          if ($LASTEXITCODE -ne 0) { throw 'Falha ao obter baseline do vcpkg' }
-          & "$root/bootstrap-vcpkg.bat" -disableMetrics
-          if ($LASTEXITCODE -ne 0) { throw 'Falha no bootstrap' }
-          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "VCPKG_MAX_CONCURRENCY=2" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Configurar e compilar
+      - name: Adaptar motor dos bots para Windows
         working-directory: source
         shell: pwsh
         run: |
-          cmake --preset windows-release -DTOGGLE_BIN_FOLDER=ON -DCMAKE_BUILD_TYPE=Release -DOPTIONS_ENABLE_SCCACHE=OFF -DOPTIONS_ENABLE_IPO=OFF '-DVCPKG_INSTALL_OPTIONS=--clean-after-build'
-          if ($LASTEXITCODE -ne 0) { throw 'Falha no CMake' }
-          cmake --build --preset windows-release --parallel 2
-          if ($LASTEXITCODE -ne 0) { throw 'Falha na compilacao' }
-      - name: Localizar executavel
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem source/build/windows-release -Recurse -Filter canary.exe | Select-Object -First 1
-          if (-not $exe) { throw 'canary.exe nao encontrado' }
-          New-Item -ItemType Directory -Force -Path output | Out-Null
-          Copy-Item $exe.FullName output/canary.exe
-          Get-FileHash output/canary.exe -Algorithm SHA256 | Format-List | Out-File output/SHA256.txt
-      - name: Disponibilizar download
-        uses: actions/upload-artifact@v4
-        with:
-          name: ChavesTibia-canary-windows
-          path: output/
-          if-no-files-found: error
-          retention-days: 3
+          $windowsPatch64 = @'
+          LS0tIGEvc3JjL2NyZWF0dXJlcy9DTWFrZUxpc3RzLnR4dAorKysgYi9zcmMvY3JlYXR1cmVzL0NNYWtlTGlzdHMudHh0CkBAIC0x
+          MzEsMyArMTMxLDU0IEBACiAgICAgICAgIFBVQkxJQyAkPCQ8Q09ORklHOlJlbGVhc2U+Ok5ERUJVRz4gJDwkPENPTkZJRzpSZWxX
+          aXRoRGViSW5mbz46TkRFQlVHPgogICAgICkKIGVuZGlmKCkKKworIyBXaW5kb3dzOiBsaW5rIHRoZSBib3QgZW5naW5lIGludG8g
+          dGhlIGV4ZWN1dGFibGUgaW5zdGVhZCBvZiB1c2luZyBkbG9wZW4uCitpZihXSU4zMikKKyAgICB0YXJnZXRfc291cmNlcygke0NP
+          UkVfVEFSR0VUX05BTUV9IFBSSVZBVEUKKyAgICAgICAgcGxheWVycy9ib3QvYm90X2VuZ2luZS5jcHAKKyAgICAgICAgcGxheWVy
+          cy9ib3QvYm90X3RpY2suY3BwCisgICAgICAgIHBsYXllcnMvYm90L2JvdF9jb21iYXQuY3BwCisgICAgICAgIHBsYXllcnMvYm90
+          L2JvdF9kZWJ1Zy5jcHAKKyAgICAgICAgcGxheWVycy9ib3QvYm90X2RhdGEuY3BwCisgICAgICAgIHBsYXllcnMvYm90L2JvdF9u
+          YXYuY3BwCisgICAgICAgIHBsYXllcnMvYm90L2JvdF9wb2kuY3BwCisgICAgICAgIHBsYXllcnMvYm90L2JvdF93YXlwb2ludC5j
+          cHAKKyAgICAgICAgcGxheWVycy9ib3QvYm90X2h1bnQuY3BwCisgICAgICAgIHBsYXllcnMvYm90L2JvdF90cmF2ZWwuY3BwCisg
+          ICAgICAgIHBsYXllcnMvYm90L2JvdF9wYXJ0eS5jcHAKKyAgICAgICAgcGxheWVycy9ib3QvYm90X2NoYXQuY3BwCisgICAgICAg
+          IHBsYXllcnMvYm90L2JvdF9saXZlbmVzcy5jcHAKKyAgICAgICAgcGxheWVycy9ib3QvYm90X2NvbW1hbmQuY3BwCisgICAgICAg
+          IHBsYXllcnMvYm90L2JvdF96Z3JhcGguY3BwCisgICAgICAgIHBsYXllcnMvYm90L2JvdF9zdXBwbHkuY3BwCisgICAgICAgIHBs
+          YXllcnMvYm90L2JvdF9ob3VzZS5jcHAKKyAgICAgICAgcGxheWVycy9ib3QvYm90X3NocmluZS5jcHAKKyAgICAgICAgcGxheWVy
